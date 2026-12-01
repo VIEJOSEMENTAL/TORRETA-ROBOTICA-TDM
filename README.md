@@ -7,6 +7,7 @@ Software:
 - MikroC PRO for PIC 7.6.0
 - Proteus 8
 - GitHub
+- KiCad 9.0
 
 Componentes:
 - PIC18F4550
