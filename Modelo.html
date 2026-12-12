@@ -1,0 +1,40 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Modelo eléctrico • PIC18F4550</title>
+<style>body{background:#edf3f5;color:#17324a;font:17px/1.5 system-ui;margin:5% auto;width:min(95%,1060px)}main{display:grid;grid-template-columns:1fr 2fr;gap:18px}section{background:white;border-radius:16px;padding:22px}label{display:flex;justify-content:space-between;margin:14px 0;align-items:center}input,button{width:85px;padding:7px;border:1px solid #abc;border-radius:6px;font:inherit}button{width:auto;background:#17324a;color:white}strong{color:#00776e;font-size:1.4em}svg{width:100%;font:15px system-ui;fill:#17324a}small{letter-spacing:2px;color:#00776e}@media(max-width:760px){main{display:block}section{margin-bottom:12px}}</style>
+<small>PIC18F4550 / TRES SERVOS</small><h1>Consumo eléctrico de la plataforma</h1><p>Simulación con valores ilustrativos. Ajusta los datos para comparar sesiones de trabajo.</p>
+<main><section><form id="datos"></form><button onclick="datos.reset();calcular();modelo()">Restablecer</button></section><section><small>ENERGÍA ACUMULADA</small><p id="res"></p><svg viewBox="0 0 600 330" id="graf" role="img" aria-label="Energía acumulada según la duración"></svg><div id="detalle"></div></section></main>
+<p>I = I₀ + 3 [(1 − f) Iᵣ + f Iₘ] · P = V × I · E = P × t</p>
+<p>I₀ incluye PIC, LCD, sensor y auxiliares. Las corrientes de reposo y movimiento corresponden a un servo. La fracción f indica cuánto tiempo se mueve cada servo. Se supone tensión constante y se expresa t en horas. Se excluyen pérdidas de la fuente y picos transitorios.</p>
+<script>
+const campos=['Tensión (V)','Electrónica (mA)','Reposo (mA)','Movimiento (mA)','Actividad (%)','Duración (min)']
+datos.innerHTML=campos.map((s,i)=>'<label>'+s+'<input required type="number" step="any" min="'+(i===5?1:0)+'" max="'+(i===4?100:100000)+'" value="'+[5,80,20,300,40,60][i]+'"></label>').join('')
+function calcular(){
+graf.innerHTML=detalle.innerHTML=''
+if(!datos.checkValidity()){res.textContent='Revisa los valores. La actividad debe estar entre 0 y 100 %.';return}
+let [v,b,r,m,f,t]=Array.from(datos.elements,e=>+e.value),p=x=>v*(b+3*(r+(m-r)*x/100))/1000,E=x=>p(x)*t/60,max=Math.max(E(100),E(0))||1
+res.innerHTML='<strong>'+E(f).toFixed(3)+' Wh</strong> · '+p(f).toFixed(3)+' W · '+(b+3*(r+(m-r)*f/100)).toFixed(1)+' mA'
+let s='<text x="14" y="20">Wh</text><text x="542" y="318">min</text>'
+for(let i=0;i<=5;i++){let y=275-i*47,x=88+i*94;s+='<path stroke="#cedade" d="M88 '+y+'H558"/><text x="80" y="'+(y+5)+'" text-anchor="end">'+Number((max*i/5).toPrecision(4))+'</text><text x="'+x+'" y="297" text-anchor="middle">'+Number((t*i/5).toFixed(2))+'</text>'}
+;[0,100,f].forEach((x,i)=>{let c=['#385491','#bb5223','#007975'][i];s+='<path stroke="'+c+'" stroke-width="'+(i===2?5:2)+'" d="M88 275 L558 '+(275-235*E(x)/max)+'"/>';detalle.innerHTML+='<div style="color:'+c+'">'+['Reposo','Movimiento continuo','Escenario elegido'][i]+' ('+x+' %) · '+E(x).toFixed(3)+' Wh</div>'})
+graf.innerHTML=s}
+datos.oninput=calcular;calcular()
+</script>
+<section><small>MODELO GEOMÉTRICO / PIC18F4550</small><h2>Del eco a la posición</h2><main><form id="eco"></form><div><div id="val"></div><svg id="vista" viewBox="0 0 560 290"></svg></div></main>
+<h2>Repetibilidad y autonomía</h2><label>Lecturas en cm separadas por espacios <input id="serie" style="width:45%" value="39 40 40 41 40"></label><p id="stats"></p><p>Datos ilustrativos. El punto usa la distancia entera de la LCD y las consignas angulares con centro en 90°. La autonomía usa la potencia del panel superior.</p></section>
+<script>
+const nombres=['Cuentas Timer1','Sonido (m/s)','X (°)','Y (°)','Z (°)','Referencia (cm)','Batería (V)','Capacidad (Ah)','Eficiencia (%)']
+eco.innerHTML=nombres.map((s,i)=>'<label>'+s+'<input type="number" required min="'+[145,1,30,60,0,0.01,0,0,0][i]+'" max="'+[59999,500,150,120,90,10000,100,1000,100][i]+'" step="'+[1,'any',5,5,9,'any','any','any','any'][i]+'" value="'+[5800,343,95,85,0,40,7.4,2,85][i]+'"></label>').join('')
+function modelo(){
+vista.innerHTML=stats.innerHTML=''
+if(!eco.checkValidity()){val.textContent='Revisa los límites de los campos.';return}
+let [N,c,X,Y,Z,R,V,Q,H]=Array.from(eco.elements,e=>+e.value),d=Math.floor(N/145),a=(X-90)*Math.PI/180,b=(Y-90)*Math.PI/180,x=d*Math.cos(b)*Math.cos(a),y=d*Math.cos(b)*Math.sin(a),z=d*Math.sin(b),w=u=>50*(20+Math.floor((u+4)/9)),F=n=>n.toFixed(3)
+val.innerHTML='Eco '+F(.4*N)+' µs · Distancia física '+F(c*N/50000)+' cm · LCD '+d+' cm<br>Pulsos nominales X, Y, Z en µs · '+[w(X),w(Y),1500+50*Math.floor(Z/9)].join(' / ')+'<br>Posición (x, y, z) en cm · '+[x,y,z].map(F).join(' / ')
+let s=''
+;[a,b].forEach((u,i)=>{let j=140+280*i,k=j-112*Math.sin(u),l=190-112*Math.cos(u);s+='<text x="'+j+'" y="25" text-anchor="middle">'+(i?'Elevación · arriba a la izquierda':'Vista superior · frente arriba')+'</text><circle cx="'+j+'" cy="190" r="112" fill="#edf3f5"/><path d="M'+j+' 78v112h-112" stroke="#91abbc" fill="none"/><path d="M'+j+' 190L'+k+' '+l+'" stroke="#007975" stroke-width="3"/><circle cx="'+k+'" cy="'+l+'" r="6" fill="#bb5223"/><text x="'+j+'" y="225" text-anchor="middle">'+(i?Y-90:X-90)+'° · '+d+' cm</text>'})
+vista.innerHTML=s
+let A=serie.value.trim().split(/\s+/).map(Number),n=A.length,avg=f=>A.reduce((t,v)=>t+f(v),0)/n,M=avg(v=>v),S=Math.sqrt(avg(v=>(v-M)**2)*n/(n-1))
+stats.innerHTML=n>1&&A.every(v=>Number.isFinite(v)&&v>0)?'Media '+F(M)+' cm · s '+F(S)+' cm · u '+F(S/Math.sqrt(n))+' cm · Sesgo '+F(M-R)+' cm · RMSE '+F(Math.sqrt(avg(v=>(v-R)**2)))+' cm':'Introduce al menos dos distancias positivas.'
+let [v,i,r,m,f]=Array.from(datos.elements,e=>+e.value),P=v*(i+3*(r+(m-r)*f/100))/1000
+if(P>0&&datos.checkValidity())stats.innerHTML+='<br>Energía útil '+F(V*Q*H/100)+' Wh · Autonomía '+F(V*Q*H/100/P)+' h'}
+eco.oninput=serie.oninput=modelo;datos.oninput=()=>{calcular();modelo()};modelo()
+</script></html>
+
